@@ -678,6 +678,17 @@ describe('保存・読み込み・出力', () => {
     expect(await screen.findByText('WAV ファイルに書き出しました')).toBeInTheDocument();
   });
 
+  test('重なって大きくなりすぎる音は、割れないように全体を小さくして書き出す（レビューで発見）', async () => {
+    // 0.25 の音を 5 つ重ねると 1.25 になり、以前は 1 で切り詰められて音が割れた
+    await seedProject([1, 2, 3, 4, 5].map((id) => drumClip(id, 0)));
+    await renderDAW();
+    chooseFileMenuItem('WAV ファイルに書き出す');
+    await waitFor(() => expect(createdBlobs.some((blob) => blob.type === 'audio/wav')).toBe(true));
+    const bytes = readBlobBytes(createdBlobs.find((blob) => blob.type === 'audio/wav'));
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    expect(view.getInt16(44 + 100 * 4, true)).toBe(Math.floor(0.99 * 0x7fff));
+  });
+
   test('ミュートしたトラックの音は書き出さない', async () => {
     await seedProject([drumClip(1, 0)]);
     await renderDAW();

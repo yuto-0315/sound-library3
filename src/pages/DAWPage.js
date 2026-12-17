@@ -2195,6 +2195,21 @@ const DAWPage = () => {
         }
       });
 
+      // 重なった音を足すと ±1 を超え、書き出すときに切り詰められて音が割れていた。
+      // いちばん大きいところが ±1 を超えるときだけ、全体を同じ割合で小さくする（音の大きさの関係は変えない）
+      let peak = 0;
+      for (let i = 0; i < length; i++) {
+        const value = Math.max(Math.abs(left[i]), Math.abs(right[i]));
+        if (value > peak) peak = value;
+      }
+      if (peak > 1) {
+        const gain = 0.99 / peak;
+        for (let i = 0; i < length; i++) {
+          left[i] *= gain;
+          right[i] *= gain;
+        }
+      }
+
       downloadBlob(encodeWav([left, right], sampleRate), `exported-music-${timestampForFileName()}.wav`);
       notify('WAV ファイルに書き出しました');
     } catch (exportError) {

@@ -1,7 +1,7 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import AdminPage from '../pages/AdminPage';
-import { getSongData } from '../utils/indexedDB';
+import { deleteSongData, getSongData } from '../utils/indexedDB';
 import { installFakeIndexedDB } from '../test-utils/fakeIndexedDB';
 import { installMemoryLocalStorage } from '../test-utils/storage';
 
@@ -87,6 +87,17 @@ test('「音楽づくりで開く」はデータの準備を待つ前にタブ�
   });
   await waitFor(() => expect(newWindow.location.href).toMatch(/#\/daw$/));
   await expect(getSongData()).resolves.toEqual(songData);
+});
+
+test('開いたタブが楽曲を受け取るまでは、ほかの楽曲を開けない（続けて開くと 1 曲目が上書きされていた）', async () => {
+  await openRoom();
+  fireEvent.click(openButtons()[0]);
+  await waitFor(() => expect(newWindow.location.href).toMatch(/#\/daw$/));
+  expect(openButtons()[1]).toBeDisabled();
+  expect(screen.getByText('開いています...')).toBeInTheDocument();
+  // 音楽づくりページが楽曲を受け取る（受け渡し場所から消す）と、また開ける
+  await deleteSongData();
+  await waitFor(() => expect(openButtons()[1]).toBeEnabled(), { timeout: 2000 });
 });
 
 test('一覧に含まれている楽曲（以前のサーバー）はそのまま保存して開く', async () => {

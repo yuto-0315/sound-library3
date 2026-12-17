@@ -343,7 +343,8 @@ const toStoredRecording = (recording) => {
 const fromStoredRecording = (recording) => ({
   ...recording,
   // 取り込んだ楽曲などから、文字列でない名前やタグが入っていても表示できるようにする
-  name: toText(recording.name, '名前のない音'),
+  // 空の名前（以前の版から移した音など）も「名前のない音」にする（空のままだと、置いた音が読み込み直しで消えた）
+  name: toText(recording.name).trim() || '名前のない音',
   tags: toTagList(recording.tags),
   // 2025 年 10 月の版は作成日時を Date のまま保存していた（文字列で比べると並び順が狂う）
   createdAt: toIsoDateString(recording.createdAt),

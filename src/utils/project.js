@@ -177,17 +177,22 @@ export const deserializeProject = (data, { findSoundByName } = {}) => {
       usedTrackIds.add(String(trackId));
 
       const clips = (Array.isArray(track.clips) ? track.clips : []).reduce((result, clip) => {
-        // 名前が文字列でない（オブジェクトなど）クリップは表示できず画面が止まるので除外する
-        if (!clip || !clip.soundData || !toText(clip.soundData.name)) {
+        if (!clip || !clip.soundData || typeof clip.soundData !== 'object') {
           droppedClipCount++;
           return result;
         }
+        // 名前が無い・文字列でない（オブジェクトなど）ときは「名前のない音」にする（以前は音ごと外していた）
         const metadata = {
           ...soundMetadata(clip.soundData),
-          name: toText(clip.soundData.name),
+          name: toText(clip.soundData.name).trim() || '名前のない音',
           tags: toTagList(clip.soundData.tags)
         };
         const audioData = resolveAudioData(clip, metadata);
+        // 名前も音声も無いクリップは、何の音か分からないので外す
+        if (!toText(clip.soundData.name).trim() && !audioData) {
+          droppedClipCount++;
+          return result;
+        }
         const soundData = hydrate(metadata, audioData);
         if (!soundData.audioBlob) {
           missingAudioCount++;

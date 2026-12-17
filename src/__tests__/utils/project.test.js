@@ -370,3 +370,10 @@ describe('信用できない楽曲ファイルを読むとき（レビューで�
     expect(ids[1]).not.toBe('a');
   });
 });
+
+test('名前が空でも音声のある音は「名前のない音」として残す（以前は読み込み直すと消えた）', () => {
+  const audioData = makeDataUrl('mp4', 'audio/mp4');
+  const project = deserializeProject({ version: '2.0', tracks: [{ id: 1, clips: [{ id: 'a', startTime: 0, duration: 50, soundData: { name: '  ', audioData } }] }] });
+  expect(project.tracks[0].clips).toHaveLength(1);
+  expect(project.tracks[0].clips[0].soundData.name).toBe('名前のない音');
+});

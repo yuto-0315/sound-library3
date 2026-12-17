@@ -162,6 +162,11 @@ const TrackRow = ({
   onTouchCancel
 }) => {
   const displayName = `トラック ${index + 1}`;
+  // 置いた順ではなく、左から右の順に並べる（Tab で選ぶ順番を画面の並びに合わせる）
+  const sortedClips = useMemo(
+    () => [...track.clips].sort((a, b) => (a && b ? a.startTime - b.startTime : 0)),
+    [track.clips]
+  );
 
   const handleDrop = (e) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -220,7 +225,7 @@ const TrackRow = ({
         {preview && (
           <div className="drag-preview" style={{ left: preview.left, width: preview.width }} />
         )}
-        {track.clips.map((clip) => (
+        {sortedClips.map((clip) => (
           clip && clip.soundData ? (
             <MemoizedAudioClip
               key={clip.id}
@@ -264,7 +269,7 @@ const Ruler = React.memo(({ measureCount, measurePx, laneWidth, onSeek, onKeyDow
       style={{ width: laneWidth }}
       role="slider"
       tabIndex={0}
-      aria-label="再生位置（押した所から再生します）"
+      aria-label="再生位置（押した所に再生位置を動かします）"
       aria-valuemin={0}
       aria-valuemax={valueMax}
       aria-valuenow={valueNow}
@@ -426,7 +431,7 @@ const TimelineView = ({
 
         {!hasClips && (
           <p className="timeline-empty-hint">
-            <Icon icon={MousePointerClick} /> 左の音素材をトラックへドラッグするか、音素材の「＋」を押すと、ここに音が並びます
+            <Icon icon={MousePointerClick} /> 音素材をトラックへドラッグするか、音素材の「＋」を押すと、ここに音が並びます
           </p>
         )}
       </div>

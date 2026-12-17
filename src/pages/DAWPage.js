@@ -2422,7 +2422,9 @@ const DAWPage = () => {
             title={showSoundPanel ? '音素材を隠す' : '音素材を表示'}
           >
             <Icon icon={showSoundPanel ? PanelLeftClose : PanelLeftOpen} />
-            <span className="daw-button-label">{showSoundPanel ? '音素材を隠す' : '音素材を表示'}</span>
+            {/* 横向きの iPad でも文字を出す（以前は記号だけで、× で閉じたあと開き直す場所が分からなかった）。
+                開いているかどうかは aria-expanded で伝える */}
+            <span className="daw-button-label">音素材</span>
           </button>
 
           {selected ? (

@@ -45,13 +45,23 @@ const FileMenu = ({ items }) => {
         type="button"
         className="button-secondary daw-toolbar-button"
         aria-expanded={open}
-        aria-controls="daw-file-menu"
+        // 閉じているときは中身が無いので、指さない
+        aria-controls={open ? 'daw-file-menu' : undefined}
         onClick={() => setOpen((value) => !value)}
       >
         <Icon icon={FolderOpen} /> <span className="daw-button-label">ファイル</span> <Icon icon={ChevronDown} />
       </button>
       {open && (
-        <div id="daw-file-menu" ref={panelRef} className="file-menu-panel">
+        <div
+          id="daw-file-menu"
+          ref={panelRef}
+          className="file-menu-panel"
+          // Tab でメニューの外へ出たら閉じる（開いたままタイムラインに重なっていた）
+          onBlur={(event) => {
+            const next = event.relatedTarget;
+            if (next && !panelRef.current.contains(next) && next !== buttonRef.current) setOpen(false);
+          }}
+        >
           <ul>
             {visibleItems.map((item) => (
               <li key={item.id}>

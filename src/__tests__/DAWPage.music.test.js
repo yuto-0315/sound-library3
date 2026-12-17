@@ -445,9 +445,10 @@ describe('表示', () => {
   test('音素材パネルを隠すと、中のボタンに Tab で移動しない', async () => {
     await seedLibrary();
     const { container } = await renderDAW();
-    fireEvent.click(screen.getByRole('button', { name: '音素材を隠す' }));
+    const toggle = screen.getByRole('button', { name: '音素材', expanded: true });
+    fireEvent.click(toggle);
     expect(container.querySelector('.sound-panel')).not.toBeVisible();
-    expect(screen.getByRole('button', { name: '音素材を表示' })).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
   });
 });
 
@@ -598,5 +599,34 @@ describe('レビューで見つかった不具合（再生・＋ボタン・キ�
     fireEvent.click(tempoUp);
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
     expect(tempoUp).toHaveFocus();
+  });
+});
+
+describe('画面部品のレビューで見つかった不具合', () => {
+  test('置いた音は、置いた順ではなく左から右の順に Tab で選べる', async () => {
+    await seedProject([drumClip(1, 300), drumClip(2, 0), drumClip(3, 150)]);
+    const { container } = await renderDAW();
+    expect(clipLefts(container)).toEqual(['0px', '150px', '300px']);
+  });
+
+  test('「ファイル」メニューは、閉じているとき無い場所を指さず、Tab で外へ出ると閉じる', async () => {
+    await renderDAW();
+    const button = screen.getByRole('button', { name: 'ファイル' });
+    expect(button).not.toHaveAttribute('aria-controls');
+    fireEvent.click(button);
+    expect(button).toHaveAttribute('aria-controls', 'daw-file-menu');
+    const item = screen.getByRole('button', { name: 'ファイルに保存' });
+    const outside = screen.getByRole('button', { name: '使い方' });
+    fireEvent.blur(item, { relatedTarget: outside });
+    expect(screen.queryByRole('button', { name: 'ファイルに保存' })).not.toBeInTheDocument();
+  });
+
+  test('「使い方」は、横向き・縦向きのどちらの配置でも合う説明にし、トラックの選び方も書く', async () => {
+    await renderDAW();
+    fireEvent.click(screen.getByRole('button', { name: '使い方' }));
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).not.toHaveTextContent('左の「音素材」');
+    expect(dialog).toHaveTextContent('横向きのときは右へ、縦向きのときは下へ');
+    expect(dialog).toHaveTextContent('「＋」で置くトラックが変わります');
   });
 });

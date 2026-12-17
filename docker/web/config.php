@@ -56,7 +56,13 @@ function sendJsonResponse($payload, $code) {
         http_response_code($code);
         header('Content-Type: application/json; charset=utf-8');
     }
-    echo json_encode($payload, JSON_UNESCAPED_UNICODE);
+    $json = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    if ($json === false) {
+        // 送れない値が混ざっていても、空の応答ではなくエラーとして返す
+        if (!headers_sent()) http_response_code(500);
+        $json = '{"success":false,"error":"サーバーエラーが発生しました","message":"サーバーエラーが発生しました"}';
+    }
+    echo $json;
 }
 
 function sendSuccess($data = null, $message = '') {

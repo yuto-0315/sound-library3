@@ -32,11 +32,13 @@ if ! docker compose "${PROFILE_ARGS[@]}" up -d --build --wait; then
   exit 1
 fi
 
-PORT="$(docker compose port web 80 2>/dev/null | head -1 | sed 's/.*://')"
-PORT="${PORT:-8080}"
+# 実際に使っている番号を Docker に聞く（.env で変えたときも正しく出すため）
+port_of() { docker compose "${PROFILE_ARGS[@]}" port "$1" "$2" 2>/dev/null | head -1 | sed 's/.*://'; }
+PORT="$(port_of web 80)"; PORT="${PORT:-8080}"
 echo
 echo "起動しました！  このパソコン: http://localhost:${PORT}/   先生用ページ: http://localhost:${PORT}/#/admin"
 if [ -n "$HOST_IP" ]; then
+  HTTPS_PORT="$(port_of https 443)"; CERT_PORT="$(port_of https 80)"
   echo "iPad（HTTPS）: https://${HOST_IP}:${HTTPS_PORT:-8443}/"
   echo "iPad に入れる証明書: http://${HOST_IP}:${CERT_PORT:-8081}/ipad-cert.crt （DOCKER.md の「5. iPad で使う」）"
 fi

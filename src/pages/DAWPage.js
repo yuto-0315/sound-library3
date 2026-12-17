@@ -2019,7 +2019,11 @@ const DAWPage = () => {
         setIsProjectLoaded(true);
         setSaveStatus((status) => (status === 'disabled' ? 'idle' : status));
         setError(null);
-        notify('ファイルを開きました');
+        // 外した音・音声の無い音があれば知らせる（以前は数えていたのに何も知らせず、黙って消えていた）
+        const skipped = project.droppedClipCount + project.missingAudioCount;
+        notify(skipped > 0
+          ? `ファイルを開きました（読み込めなかった音が ${skipped} こありました）`
+          : 'ファイルを開きました');
 
         // 音素材をライブラリに保存（保存しないと再読み込みで消えてしまう）
         try {
@@ -2191,6 +2195,21 @@ const DAWPage = () => {
         }
       });
 
+      // 重なった音を足すと ±1 を超え、書き出すときに切り詰められて音が割れていた。
+      // いちばん大きいところが ±1 を超えるときだけ、全体を同じ割合で小さくする（音の大きさの関係は変えない）
+      let peak = 0;
+      for (let i = 0; i < length; i++) {
+        const value = Math.max(Math.abs(left[i]), Math.abs(right[i]));
+        if (value > peak) peak = value;
+      }
+      if (peak > 1) {
+        const gain = 0.99 / peak;
+        for (let i = 0; i < length; i++) {
+          left[i] *= gain;
+          right[i] *= gain;
+        }
+      }
+
       downloadBlob(encodeWav([left, right], sampleRate), `exported-music-${timestampForFileName()}.wav`);
       notify('WAV ファイルに書き出しました');
     } catch (exportError) {
@@ -2206,17 +2225,22 @@ const DAWPage = () => {
   // プロジェクトをリセット（自動保存データは 1 つ前の作業内容としてバックアップに移す）
   const resetProject = async () => {
     haltPlayback(true);
+    // 画面の最新の内容を保存してからバックアップする（自動保存に失敗していたときは、古い版がバックアップされ、
+    // 保存していなかった編集が黙って消えていた）
+    if (!(await saveAllPendingChanges())) {
+      setError('今の作業内容を保存できなかったため、リセットを中止しました。「ファイル」→「ファイルに保存」で保存してから、もう一度ためしてください。');
+      return;
+    }
     try {
       // 旧形式（localStorage）にしか作業内容が無い場合は、それをバックアップする
       setHasBackup(await backupAndClearProjectAutoSave(readLegacyAutoSave()));
       legacyHandledRef.current = true;
     } catch (resetError) {
       console.error('自動保存データのクリアに失敗:', resetError);
-      if (!isProjectLoadedRef.current) {
-        // 読み込めなかった作業内容を、バックアップもできないまま消してしまわない
-        setError('保存されている作業内容を守るため、リセットを中止しました。「もう一度読み込む」を押すか、ページを再読み込みしてください。');
-        return;
-      }
+      // バックアップできなかったら、どんなときもリセットしない（以前は読み込めていれば続けてしまい、
+      // 「1つ前の作業に戻す」で戻せると知らせながら、作業内容を空で上書きしていた）
+      setError('保存されている作業内容を守るため、リセットを中止しました。「ファイル」→「ファイルに保存」で保存してから、もう一度ためしてください。');
+      return;
     }
     removeLegacyAutoSave();
 
@@ -2398,7 +2422,9 @@ const DAWPage = () => {
             title={showSoundPanel ? '音素材を隠す' : '音素材を表示'}
           >
             <Icon icon={showSoundPanel ? PanelLeftClose : PanelLeftOpen} />
-            <span className="daw-button-label">{showSoundPanel ? '音素材を隠す' : '音素材を表示'}</span>
+            {/* 横向きの iPad でも文字を出す（以前は記号だけで、× で閉じたあと開き直す場所が分からなかった）。
+                開いているかどうかは aria-expanded で伝える */}
+            <span className="daw-button-label">音素材</span>
           </button>
 
           {selected ? (

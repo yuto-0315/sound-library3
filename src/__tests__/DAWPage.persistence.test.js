@@ -280,6 +280,20 @@ describe('読み込みに失敗したとき（レビューで見つかったデ�
     expect(screen.getByText('自動保存停止中')).toBeInTheDocument();
   });
 
+  test('読み込めていても、バックアップできなければリセットせず、作業内容を空で上書きしない（レビューで発見）', async () => {
+    await saveProjectAutoSave(projectWithClips());
+    const { container } = await renderDAW();
+    expect(container.querySelectorAll('.audio-clip')).toHaveLength(2);
+    idb.failNextCommit(Object.assign(new Error('quota'), { name: 'QuotaExceededError' }), (tx) => tx.mode === 'readwrite');
+    await resetProjectFromMenu();
+    expect(await screen.findByText(/リセットを中止しました/)).toBeInTheDocument();
+    expect(screen.queryByText(/新しい曲を作り始めます/)).not.toBeInTheDocument();
+    expect(container.querySelectorAll('.audio-clip')).toHaveLength(2);
+    // 自動保存の待ち時間が過ぎても、空の作業内容で上書きされない
+    await act(() => new Promise((resolve) => setTimeout(resolve, 800)));
+    expect((await getProjectAutoSave()).tracks[0].clips).toHaveLength(2);
+  });
+
   test('自動保存が止まっている間はタイムラインを操作できない（保存されない編集をさせない）', async () => {
     await saveProjectAutoSave(projectWithClips());
     failFirstSongsRead();

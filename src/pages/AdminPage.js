@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { DoorOpen, FileAudio, KeyRound, Music, Piano, Plus, RefreshCw, School, Trash2, TriangleAlert, CircleCheck } from 'lucide-react';
 import './AdminPage.css';
 import Icon from '../components/Icon';
-import { saveSongData } from '../utils/indexedDB';
+import { getSongData, saveSongData } from '../utils/indexedDB';
 import { API_BASE_URL, fetchJson } from '../utils/api';
 import { normalizeRoomNumberInput, toHalfWidth, toTagList, toText } from '../utils/text';
 import { formatDateJa } from '../utils/date';
@@ -78,6 +78,8 @@ const AdminPage = () => {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [activeTab, setActiveTab] = useState('rooms');
+  // 音楽づくりで開いている途中の楽曲（終わるまでほかの楽曲は開けない）
+  const [openingSongUid, setOpeningSongUid] = useState(null);
   const [pin, setPin] = useState(readStoredPin);
   const [pinInput, setPinInput] = useState(readStoredPin);
   const pinRef = useRef(pin);
@@ -310,7 +312,20 @@ const AdminPage = () => {
   };
 
   // 楽曲再現（音楽づくりページで開く）
+  // 開いたタブが楽曲を受け取る（IndexedDB から消える）まで待つ。最大 15 秒
+  const waitForSongPickedUp = async () => {
+    for (let i = 0; i < 50; i++) {
+      // eslint-disable-next-line no-await-in-loop
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      // eslint-disable-next-line no-await-in-loop
+      if (!(await getSongData().catch(() => null))) return;
+    }
+  };
+
   const openSongInDAW = async (song) => {
+    // 楽曲の受け渡し場所は 1 つなので、続けて 2 曲開くと 1 曲目が 2 曲目で上書きされ、どちらのタブも 2 曲目になっていた
+    if (openingSongUid) return;
+    setOpeningSongUid(song.uid || String(song.id));
     begin();
     // iPad の Safari は、タップ直後以外の window.open をポップアップとしてブロックする。
     // データの取得を待つ前に空のタブを開いておき、準備ができたらそのタブで音楽づくりを表示する。
@@ -346,6 +361,7 @@ const AdminPage = () => {
 
       if (newWindow && !newWindow.closed) {
         newWindow.location.href = dawUrl;
+        await waitForSongPickedUp();
       } else {
         // タブを開けなかった場合は、このタブで音楽づくりページを開く
         window.location.href = dawUrl;
@@ -354,6 +370,8 @@ const AdminPage = () => {
       console.error('Failed to save song data:', openError);
       if (newWindow && !newWindow.closed) newWindow.close();
       setError(`「${song.song_title}」を開けませんでした。${openError.message}`);
+    } finally {
+      setOpeningSongUid(null);
     }
   };
 
@@ -582,9 +600,10 @@ const AdminPage = () => {
                       type="button"
                       onClick={() => openSongInDAW(song)}
                       className="button-primary"
+                      disabled={!!openingSongUid}
                       aria-label={`「${song.song_title}」を音楽づくりで開く`}
                     >
-                      <Icon icon={Piano} /> 音楽づくりで開く
+                      <Icon icon={Piano} /> {openingSongUid === (song.uid || String(song.id)) ? '開いています...' : '音楽づくりで開く'}
                     </button>
                     <button
                       type="button"

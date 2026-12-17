@@ -1,7 +1,9 @@
 # 音楽づくり支援アプリを Docker で動かす（使い方は DOCKER.md）
 #   起動:  docker compose up -d --build --wait     （Windows は start-docker.bat）
 #   停止:  docker compose down                      （Windows は stop-docker.bat）
-#   iPad で録音も使うとき（HTTPS）: start-docker-https.bat / docker compose --profile https up -d --build --wait
+#   iPad で録音も使うとき（HTTPS）: start-docker-https.bat
+#     （手で起動するときは、パソコンの IP アドレスを HOST_IP に入れる:
+#       HOST_IP=192.168.1.23 docker compose --profile https up -d --build --wait。入れないと iPad からつながらない）
 #
 # 設定を変えるときは、このファイルと同じ場所に .env を作る（docker/env.example を参照）。
 
@@ -18,7 +20,9 @@ services:
       MYSQL_PASSWORD: ${DB_PASSWORD:-change-me-sound-library}
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-change-me-root}
       TZ: Asia/Tokyo
-    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    # 「先生に送る」の楽曲は音声入りの JSON を 1 行で保存するので、1 回に送れる大きさを広げる
+    # （既定の 64MB を超える楽曲が、「大きすぎる」ではなく「サーバーエラー」になっていた。php.ini の post_max_size 120M より大きく）
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci", "--max-allowed-packet=256M"]
     volumes:
       - db-data:/var/lib/mysql
       - ./database/create_database.sql:/docker-entrypoint-initdb.d/01-create_database.sql:ro

@@ -279,6 +279,9 @@
 .daw-hint {
   flex: 1;
   min-width: 0;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
   margin: 0;
   overflow: hidden;
   color: var(--color-text-muted);
@@ -290,16 +293,25 @@
 .daw-selection {
   flex: 1;
   min-width: 0;
+  /* 音を選んだときに高さが変わると、タイムラインが下にずれ、タップした音が指の下から逃げていた。
+     案内文（.daw-hint）と同じ 44px にし、中は折り返さない */
+  height: 44px;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 6px;
-  padding: 3px 4px 3px 12px;
+  padding: 0 2px 0 12px;
   border-radius: var(--radius-md);
   background: var(--color-primary-soft);
 }
 
+.daw-selection .daw-toolbar-button {
+  flex-shrink: 0;
+  min-height: 40px;
+}
+
 .daw-selection-name {
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -316,7 +328,10 @@
 }
 
 .daw-selection-name span {
+  overflow: hidden;
   font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   color: var(--color-text-muted);
 }
 
@@ -592,8 +607,12 @@
   overflow: hidden;
   font-size: 15px;
   line-height: 1.3;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  /* 名前は 2 行まで出す（以前は 1 行で「あめのお…」「ドアのし…」と切れ、どの音か分からなかった） */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
 }
 
 .sound-panel .sound-meta {
@@ -629,7 +648,8 @@
 .sound-panel .sound-actions {
   flex-shrink: 0;
   display: flex;
-  gap: 4px;
+  /* ▶ を押そうとして ＋（置く）を押してしまわないよう、間をあける */
+  gap: 8px;
 }
 
 .play-sound-btn,
@@ -750,8 +770,9 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 34px;
-  height: 34px;
+  /* 指で押しやすい大きさに（以前は 34px） */
+  width: 40px;
+  height: 40px;
   border: 2px solid var(--color-border-strong);
   border-radius: var(--radius-pill);
   background: var(--color-surface);
@@ -847,8 +868,10 @@
   border-left: 6px solid var(--track-color);
 }
 
+/* 「＋」で置くトラック。うすい色だけでは見分けられなかったので、濃い枠で囲む */
 .track-row.selected .track-header {
   background: var(--color-primary-soft);
+  box-shadow: inset 0 0 0 3px var(--color-primary);
 }
 
 .track-select-btn {
@@ -856,7 +879,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  min-height: 32px;
+  min-height: 40px;
   padding: 2px 6px;
   border: none;
   border-radius: var(--radius-sm);
@@ -885,7 +908,8 @@
 
 .track-actions {
   display: flex;
-  gap: 2px;
+  /* ミュートを押そうとして削除を押してしまわないよう、間をあける（以前は 2px） */
+  gap: 8px;
   padding-left: 2px;
 }
 
@@ -895,7 +919,7 @@
   align-items: center;
   justify-content: center;
   width: 40px;
-  height: 34px;
+  height: 40px;
   border: none;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -937,6 +961,7 @@
 
 .track-row.selected .track {
   background-color: #f7f9ff;
+  box-shadow: inset 0 3px 0 var(--color-primary), inset 0 -3px 0 var(--color-primary);
 }
 
 .track.drag-over {
@@ -948,9 +973,14 @@
   background-color: #f3f4f6;
 }
 
+/* ミュートしたトラックの音は灰色にする。半透明にすると名前の文字が読みにくかった（コントラスト比 2.1:1） */
 .track-row.muted .audio-clip {
-  opacity: 0.45;
-  filter: grayscale(0.7);
+  background: #d1d5db;
+  color: #1f2937;
+}
+
+.track-row.muted .audio-clip .clip-waveform {
+  fill: rgba(31, 41, 55, 0.35);
 }
 
 /* 置いた音 */
@@ -981,6 +1011,11 @@
 .audio-clip:focus-visible {
   outline: none;
   box-shadow: 0 0 0 3px #fff, 0 0 0 6px #facc15;
+}
+
+/* 選んでいて、キーボードのフォーカスもあるとき: 選んだ印（黒）とフォーカス（黄）の両方を出す */
+.audio-clip.selected:focus-visible {
+  box-shadow: 0 0 0 3px #fff, 0 0 0 6px #111827, 0 0 0 9px #facc15;
 }
 
 .audio-clip.dragging {
@@ -1180,23 +1215,6 @@ body.dragging {
 
 /* ===== 画面の大きさごとの調整 ===== */
 
-/* 少し狭い横向き: ボタンの文字を短くする（読み上げ用の名前は残す） */
-@media (max-width: 1180px) {
-  .daw-panel-toggle .daw-button-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-  }
-
-  .daw-panel-toggle {
-    min-width: 44px;
-    padding: 6px 10px;
-  }
-}
-
 /* さらに狭いとき: 2 段目のボタンは記号だけにする（読み上げ用の名前は残す） */
 @media (max-width: 700px) {
   .daw-subbar .daw-toolbar-button .daw-button-label {
@@ -1261,12 +1279,21 @@ body.dragging {
   }
 
   .track-add-btn {
-    padding: 4px 6px;
-    font-size: 13px;
+    /* 「トラック追 / 加」と途中で折れないよう、1 行に収める */
+    padding: 4px;
+    font-size: 12px;
+    white-space: nowrap;
   }
 
   .track-color-dot {
     display: none;
+  }
+
+  /* 2 段目: 案内文・選んだ音の操作はいつも 1 行目全体に置く（選んでも選ばなくても段の数を変えない） */
+  .daw-subbar .daw-hint,
+  .daw-subbar .daw-selection {
+    order: -1;
+    flex: 1 1 100%;
   }
 }
 

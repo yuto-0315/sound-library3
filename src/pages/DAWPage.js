@@ -2019,7 +2019,11 @@ const DAWPage = () => {
         setIsProjectLoaded(true);
         setSaveStatus((status) => (status === 'disabled' ? 'idle' : status));
         setError(null);
-        notify('ファイルを開きました');
+        // 外した音・音声の無い音があれば知らせる（以前は数えていたのに何も知らせず、黙って消えていた）
+        const skipped = project.droppedClipCount + project.missingAudioCount;
+        notify(skipped > 0
+          ? `ファイルを開きました（読み込めなかった音が ${skipped} こありました）`
+          : 'ファイルを開きました');
 
         // 音素材をライブラリに保存（保存しないと再読み込みで消えてしまう）
         try {
@@ -2206,17 +2210,22 @@ const DAWPage = () => {
   // プロジェクトをリセット（自動保存データは 1 つ前の作業内容としてバックアップに移す）
   const resetProject = async () => {
     haltPlayback(true);
+    // 画面の最新の内容を保存してからバックアップする（自動保存に失敗していたときは、古い版がバックアップされ、
+    // 保存していなかった編集が黙って消えていた）
+    if (!(await saveAllPendingChanges())) {
+      setError('今の作業内容を保存できなかったため、リセットを中止しました。「ファイル」→「ファイルに保存」で保存してから、もう一度ためしてください。');
+      return;
+    }
     try {
       // 旧形式（localStorage）にしか作業内容が無い場合は、それをバックアップする
       setHasBackup(await backupAndClearProjectAutoSave(readLegacyAutoSave()));
       legacyHandledRef.current = true;
     } catch (resetError) {
       console.error('自動保存データのクリアに失敗:', resetError);
-      if (!isProjectLoadedRef.current) {
-        // 読み込めなかった作業内容を、バックアップもできないまま消してしまわない
-        setError('保存されている作業内容を守るため、リセットを中止しました。「もう一度読み込む」を押すか、ページを再読み込みしてください。');
-        return;
-      }
+      // バックアップできなかったら、どんなときもリセットしない（以前は読み込めていれば続けてしまい、
+      // 「1つ前の作業に戻す」で戻せると知らせながら、作業内容を空で上書きしていた）
+      setError('保存されている作業内容を守るため、リセットを中止しました。「ファイル」→「ファイルに保存」で保存してから、もう一度ためしてください。');
+      return;
     }
     removeLegacyAutoSave();
 

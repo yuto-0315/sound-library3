@@ -23,6 +23,9 @@ import {
 export const PROJECT_VERSION = '2.0';
 export const DEFAULT_PIXELS_PER_SECOND = 100;
 export const DEFAULT_CLIP_WIDTH = 400;
+// 1 曲の長さの上限（秒）。楽曲ファイルや先生に送られた楽曲は信用できないので、読み込むときにこの中に収める
+// （以前は startTime: 1e9 のような値もそのまま受け入れ、小節の目盛りを何百万個も作って画面が固まった）
+export const MAX_SONG_SECONDS = 30 * 60;
 
 // Blob や blob: URL は保存できない / 保存しても意味がないので除く
 const soundMetadata = (sound) => {
@@ -145,7 +148,24 @@ export const deserializeProject = (data, { findSoundByName } = {}) => {
   let missingAudioCount = 0;
   const usedSounds = new Map();
   const usedTrackIds = new Set();
+  const usedClipIds = new Set();
   let generatedId = Date.now();
+
+  // ズーム倍率（ピクセル/秒）は決まった段階のうち、いちばん近いものにそろえる（とても小さな値だと、
+  // ズームしたときに画面が固まった）。位置はいったん秒に直してから、そろえた倍率で掛け直す
+  const sourcePps = isFiniteNumber(data.pixelsPerSecond) && data.pixelsPerSecond > 0
+    ? data.pixelsPerSecond
+    : DEFAULT_PIXELS_PER_SECOND;
+  const pixelsPerSecond = ZOOM_LEVELS.reduce((best, level) => (
+    Math.abs(Math.log(level / sourcePps)) < Math.abs(Math.log(best / sourcePps)) ? level : best
+  ), DEFAULT_PIXELS_PER_SECOND);
+
+  // テンポは数字でなければ既定値に。範囲の外ならおさめ、音は同じ拍の上に動かす（拍の幅はテンポに反比例）
+  const sourceBpm = isFiniteNumber(data.bpm) && data.bpm > 0 ? data.bpm : DEFAULT_BPM;
+  const bpm = clampBpm(sourceBpm);
+  // 位置は倍率とテンポの両方で、長さは倍率だけで掛け直す（音の長さはテンポで変わらない）
+  const sizeScale = pixelsPerSecond / sourcePps;
+  const startScale = sizeScale * (sourceBpm / bpm);
 
   const tracks = data.tracks
     .filter((track) => track && typeof track === 'object')
@@ -174,13 +194,33 @@ export const deserializeProject = (data, { findSoundByName } = {}) => {
         } else if (!usedSounds.has(audioData)) {
           usedSounds.set(audioData, soundData);
         }
+        // 倍率・テンポをそろえたときだけ位置を掛け直す（そろえないときは元の値のまま。掛け直すと誤差が出る）
+        const rawStart = isFiniteNumber(clip.startTime) && clip.startTime >= 0 ? clip.startTime : 0;
+        const rawDuration = isFiniteNumber(clip.duration) && clip.duration > 0 ? clip.duration : null;
+        const startPx = startScale === 1 ? rawStart : convertUnits(rawStart, 1, startScale);
+        let durationPx = rawDuration === null
+          ? DEFAULT_CLIP_WIDTH
+          : (sizeScale === 1 ? rawDuration : convertUnits(rawDuration, 1, sizeScale));
+        // 1 曲の長さの上限に収める（上限より後ろの音は外し、はみ出す音は短くする）
+        const maxPx = MAX_SONG_SECONDS * pixelsPerSecond;
+        if (startPx >= maxPx) {
+          droppedClipCount++;
+          return result;
+        }
+        if (startPx + durationPx > maxPx) durationPx = maxPx - startPx;
+        // 同じ ID の音が 2 つあると、片方を動かす・消すともう片方も消えるので、ID を作り直す
+        let clipId = isFiniteNumber(clip.id) || (typeof clip.id === 'string' && clip.id) ? clip.id : null;
+        if (clipId === null || usedClipIds.has(String(clipId))) {
+          clipId = generatedId++ + Math.random();
+        }
+        usedClipIds.add(String(clipId));
         const { audioRef, originalTrackId, ...rest } = clip;
         result.push({
           ...rest,
-          id: isFiniteNumber(clip.id) || typeof clip.id === 'string' ? clip.id : generatedId++ + Math.random(),
+          id: clipId,
           trackId,
-          startTime: isFiniteNumber(clip.startTime) && clip.startTime >= 0 ? clip.startTime : 0,
-          duration: isFiniteNumber(clip.duration) && clip.duration > 0 ? clip.duration : DEFAULT_CLIP_WIDTH,
+          startTime: startPx,
+          duration: durationPx,
           soundData
         });
         return result;
@@ -201,10 +241,8 @@ export const deserializeProject = (data, { findSoundByName } = {}) => {
     .filter((sound) => sound.audioData);
 
   return {
-    pixelsPerSecond: isFiniteNumber(data.pixelsPerSecond) && data.pixelsPerSecond > 0
-      ? data.pixelsPerSecond
-      : DEFAULT_PIXELS_PER_SECOND,
-    bpm: data.bpm === undefined ? DEFAULT_BPM : clampBpm(data.bpm),
+    pixelsPerSecond,
+    bpm,
     beatsPerMeasure: normalizeBeatsPerMeasure(data.beatsPerMeasure),
     snapMode: normalizeSnapMode(data.snapMode),
     metronome: data.metronome === true,

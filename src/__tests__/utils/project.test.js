@@ -1,6 +1,7 @@
 import {
   DEFAULT_CLIP_WIDTH,
   DEFAULT_PIXELS_PER_SECOND,
+  MAX_SONG_SECONDS,
   PROJECT_VERSION,
   ZOOM_LEVELS,
   deserializeProject,
@@ -316,5 +317,56 @@ describe('テンポ・拍子の保存', () => {
     });
     expect(project).toMatchObject({ bpm: 200, beatsPerMeasure: 4, snapMode: 'beat', metronome: false });
     expect(deserializeProject({ tracks: [], bpm: 'abc' }).bpm).toBe(120);
+  });
+});
+
+describe('信用できない楽曲ファイルを読むとき（レビューで発見）', () => {
+  const sound = { name: 'たいこ', audioData: makeDataUrl('mp4', 'audio/mp4') };
+  const file = (overrides, clips) => ({
+    version: '2.0',
+    pixelsPerSecond: 100,
+    tracks: [{ id: 1, name: 'トラック 1', clips }],
+    ...overrides
+  });
+
+  test('1 曲の長さ（30 分）より後ろの音は外し、はみ出す音は短くする（とても大きな位置で画面が固まらない）', () => {
+    const project = deserializeProject(file({}, [
+      { id: 'ok', startTime: 100, duration: 100, soundData: sound },
+      { id: 'far', startTime: 1e9, duration: 100, soundData: sound },
+      { id: 'huge', startTime: 1e300, duration: 100, soundData: sound },
+      { id: 'edge', startTime: MAX_SONG_SECONDS * 100 - 50, duration: 1e12, soundData: sound }
+    ]));
+    const clips = project.tracks[0].clips;
+    expect(clips.map((c) => c.id)).toEqual(['ok', 'edge']);
+    expect(clips[1].startTime + clips[1].duration).toBe(MAX_SONG_SECONDS * 100);
+    expect(project.droppedClipCount).toBe(2);
+  });
+
+  test('ズーム倍率は決まった段階にそろえ、音の位置もそれに合わせる（とても小さな倍率でズームして固まらない）', () => {
+    const project = deserializeProject(file({ pixelsPerSecond: 1e-6 }, [{ id: 'a', startTime: 1e-6, duration: 1e-6, soundData: sound }]));
+    expect(project.pixelsPerSecond).toBe(ZOOM_LEVELS[0]);
+    expect(project.tracks[0].clips[0].startTime).toBeCloseTo(ZOOM_LEVELS[0]); // 1 秒目
+    expect(project.tracks[0].clips[0].duration).toBeCloseTo(ZOOM_LEVELS[0]); // 1 秒
+    expect(deserializeProject(file({ pixelsPerSecond: 140 }, [])).pixelsPerSecond).toBe(150);
+  });
+
+  test('テンポが数字でなければ 120、範囲の外ならおさめて、音は同じ拍の上に動かす（長さは変えない）', () => {
+    expect(deserializeProject(file({ bpm: null }, [])).bpm).toBe(120);
+    expect(deserializeProject(file({ bpm: 'はやい' }, [])).bpm).toBe(120);
+    const project = deserializeProject(file({ bpm: 250 }, [{ id: 'a', startTime: 96, duration: 30, soundData: sound }]));
+    expect(project.bpm).toBe(200);
+    // テンポ 250 の 4 拍目（1 拍 = 24px）→ テンポ 200 の 4 拍目（1 拍 = 30px）
+    expect(project.tracks[0].clips[0].startTime).toBeCloseTo(120);
+    expect(project.tracks[0].clips[0].duration).toBe(30);
+  });
+
+  test('同じ ID の音が 2 つあれば片方の ID を作り直す（片方を動かす・消すと、もう片方も消えていた）', () => {
+    const project = deserializeProject(file({}, [
+      { id: 'a', startTime: 0, duration: 50, soundData: sound },
+      { id: 'a', startTime: 100, duration: 50, soundData: sound }
+    ]));
+    const ids = project.tracks[0].clips.map((c) => c.id);
+    expect(ids[0]).toBe('a');
+    expect(ids[1]).not.toBe('a');
   });
 });

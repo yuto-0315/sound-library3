@@ -113,7 +113,7 @@ const SoundItem = ({
     >
       <span className="sound-drag-handle" aria-hidden="true" title="ここを持ってドラッグ"><Icon icon={GripVertical} /></span>
       <div className="sound-info">
-        <h4 className="sound-name">{sound.name}</h4>
+        <h4 className="sound-name" title={sound.name}>{sound.name}</h4>
         <div className="sound-meta">
           {durationText && <span className="sound-duration">{durationText}</span>}
           {tags.slice(0, 2).map((tag) => (

@@ -46,8 +46,6 @@ if not defined HOST_IP (
   pause
   exit /b 1
 )
-if not defined HTTPS_PORT set "HTTPS_PORT=8443"
-if not defined CERT_PORT set "CERT_PORT=8081"
 
 echo.
 echo 音楽づくり支援アプリを HTTPS で起動しています（IP アドレス: %HOST_IP%）...
@@ -61,6 +59,16 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+
+rem 実際に使っている番号を Docker に聞く（.env で変えたときも正しく出すため）
+set "HTTPS_PORT=8443"
+set "CERT_PORT=8081"
+set "ADDR="
+for /f "delims=" %%a in ('docker compose --profile https port https 443 2^>nul') do set "ADDR=%%a"
+if defined ADDR for %%p in (%ADDR::= %) do set "HTTPS_PORT=%%p"
+set "ADDR="
+for /f "delims=" %%a in ('docker compose --profile https port https 80 2^>nul') do set "ADDR=%%a"
+if defined ADDR for %%p in (%ADDR::= %) do set "CERT_PORT=%%p"
 
 echo.
 echo ============================================================

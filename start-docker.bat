@@ -53,9 +53,11 @@ if errorlevel 1 (
   exit /b 1
 )
 
+rem 実際に使っている番号を Docker に聞く（「0.0.0.0:8080」「[::]:8080」のどちらでも、最後の : の後ろを使う）
 set "PORT="
+set "ADDR="
 for /f "delims=" %%a in ('docker compose port web 80 2^>nul') do set "ADDR=%%a"
-if defined ADDR set "PORT=%ADDR:*:=%"
+if defined ADDR for %%p in (%ADDR::= %) do set "PORT=%%p"
 if not defined PORT set "PORT=8080"
 
 echo.

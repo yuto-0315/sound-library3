@@ -102,7 +102,7 @@ Windows では **`start-docker.bat` をダブルクリックするだけ**で、
 注意:
 
 - **パソコンの IP アドレスが変わったら**（別の Wi-Fi・再起動で変わることがある）、`start-docker-https.bat` をもう一度実行する。iPad に入れた証明書はそのまま使える
-- 証明書は Docker の中（`caddy-data`）に保存される。`docker compose down -v` で消すと作り直されるので、iPad にも入れ直す
+- 証明書は Docker の中（`caddy-data`）に保存される。`docker compose --profile https down -v` で消すと作り直されるので、iPad にも入れ直す
 - 学校の端末管理（MDM）でプロファイルのインストールが禁止されている iPad では、この方法は使えない。その場合は、HTTPS のある本物のサーバー（SETUP.md）に置く
 - 録音した音は iPad に保存される。`http://` と `https://` は別のアプリとして扱われるので、**同じ iPad では毎回同じ URL（https の方）で開く**
 
@@ -117,11 +117,13 @@ Windows では **`start-docker.bat` をダブルクリックするだけ**で、
 | `WEB_PORT` | `8080` | ブラウザで開く番号。ほかのソフトと重なるとき（8 章）に変える |
 | `DB_PASSWORD` / `DB_ROOT_PASSWORD` | `change-me-…` | データベースのパスワード。**最初の起動の前に**変えておく（データベースはパソコンの外には公開していない） |
 | `ADMIN_PIN` | 空 | 先生用ページの暗証番号。**半角の英数字・記号で 6 文字以上**（例: `ongaku2026`）。空なら確認しない |
+
+> 記号（`$` や `#` など）を使うときは、値を `'` で囲む（例: `ADMIN_PIN='pa$word99'`）。囲まないと、Docker が `$` のあとを消したり、`#` から後ろを読まなかったりする（パスワードも同じ）。英字と数字だけなら囲まなくてよい。
 | `HTTPS_PORT` / `CERT_PORT` | `8443` / `8081` | HTTPS と、iPad に証明書を配る番号 |
 
 変えたら `start-docker.bat` をもう一度実行すると反映される。
 
-> データベースのパスワードは、**データベースを最初に作ったときの値**で固定される。あとから `.env` だけ変えると、アプリがデータベースにつながらなくなる。あとから変えるときは、7 章の方法で保存してから `docker compose down -v`（データも消える）→ 起動 → 戻す。
+> データベースのパスワードは、**データベースを最初に作ったときの値**で固定される。あとから `.env` だけ変えると、アプリがデータベースにつながらなくなる。あとから変えるときは、7 章の方法で保存してから `docker compose --profile https down -v`（データも消える）→ 起動 → 戻す。
 
 ---
 
@@ -144,7 +146,7 @@ Windows では **`start-docker.bat` をダブルクリックするだけ**で、
 アプリを起動してから、`docker-compose.yml` のあるフォルダでコマンドプロンプトを開き:
 
 ```bat
-docker compose exec -T db sh -c "exec mysql -uroot -p\"$MYSQL_ROOT_PASSWORD\"" < backup\20261014-153000\database.sql
+docker compose exec -T db sh -c "exec mysql -uroot -p\"$MYSQL_ROOT_PASSWORD\" --max-allowed-packet=1G" < backup\20261014-153000\database.sql
 docker compose cp backup\20261014-153000\audio\. web:/var/www/html/api/uploads/audio/
 docker compose exec web chown -R www-data:www-data /var/www/html/api/uploads/audio
 ```
@@ -171,6 +173,7 @@ docker compose --profile https down -v
 | ほかの端末から開けない | 同じネットワークか確かめる。Windows の「セキュリティ」→「ファイアウォールとネットワーク保護」→「ファイアウォールによるアプリケーションの許可」で Docker Desktop（Docker Desktop Backend）を「プライベート」で許可 |
 | iPad で録音ボタンを押しても何も起きない・マイクが使えない | `http://` で開いている。5 章の HTTPS（`https://…:8443/`）で開く |
 | iPad で「この接続ではプライバシーが保護されません」 | 5 章の証明書を入れて、「証明書信頼設定」をオンにしたか確かめる |
+| 先生用ページで「何回も間違えたので、N 秒待って」と出る | 暗証番号を続けて間違えると、次に試せるまで待つしくみ。Docker では、ほかの端末からのアクセスがすべて同じ所から来たように見えるため、**だれかが間違えると、ほかの人（先生も）も待つことになる**。少し待ってから正しい暗証番号を入れる |
 | 黒い画面の文字が化ける | Windows 10 の古いコマンドプロンプトでは日本語が化けることがある（動作には影響しない）。Windows Terminal なら化けない |
 
 コマンドは、`docker-compose.yml` のあるフォルダで実行する（エクスプローラーでそのフォルダを開き、アドレス欄に `cmd` と入れて Enter）。
@@ -191,5 +194,5 @@ docker compose --profile https down -v
 - 共有された音は `/var/www/html/api/uploads/audio`（ボリューム `uploads`）。直接は開けず、`api/download.php` から配信する（`docker/web/apache.conf`）
 - アップロードの上限は `docker/web/php.ini`（1 ファイル 25MB・1 回の送信 120MB）
 - `web` の健康チェックは、データベースまで使う `api/rooms.php?room_number=1` を呼ぶ。`--wait` はこれが通るまで待つ
-- 試しの部屋（101 など）を入れたいときは: `docker compose exec -T db sh -c "exec mysql -uroot -p\"$MYSQL_ROOT_PASSWORD\"" < database/sample_data.sql`
-- 開発中（`npm start`）は今までどおり XAMPP を使うか、`API_PROXY_TARGET=http://localhost:8080/api npm start` で、Docker の API につなげられる
+- 試しの部屋（101 など）を入れたいときは: `docker compose exec -T db sh -c "exec mysql -uroot -p\"$MYSQL_ROOT_PASSWORD\" --max-allowed-packet=1G" < database/sample_data.sql`
+- 開発中（`npm start`）は今までどおり XAMPP を使うか、`API_PROXY_TARGET=http://localhost:8080/api npm start`（Windows のコマンドプロンプトでは `set API_PROXY_TARGET=http://localhost:8080/api && npm start`）で、Docker の API につなげられる

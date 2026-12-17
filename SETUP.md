@@ -83,8 +83,9 @@ chmod 755 api/uploads/audio
 ### 5.1 基本的な接続テスト
 ブラウザで以下のURLにアクセス：
 
-- `http://localhost/sound-library3/api/rooms.php` - 部屋一覧API
-- 正常に動作している場合、JSON形式のレスポンスが返されます
+- `http://localhost/sound-library3/api/rooms.php?room_number=1` - 部屋番号で部屋を探す API
+- 正常に動作している場合、JSON形式のレスポンスが返されます（部屋が無ければ `"data":[]`）
+- 部屋番号を付けない `rooms.php`（部屋の一覧）は先生用です。暗証番号を設定していると 401 になります
 
 ### 5.2 エラーが発生した場合
 
@@ -215,7 +216,7 @@ REACT_APP_API_BASE_URL=https://example.com/sound-library3/api npm run build
 **Q: 音声ファイルがアップロードできない**
 A: 
 - ブラウザが対応している音声形式か確認（MP3, WAV, WebM, OGG, MP4）
-- ファイルサイズが50MB以下か確認
+- ファイルサイズが20MB以下か確認（1 つの部屋で合計 1GB まで）
 - サーバーのPHP設定（upload_max_filesize、post_max_size）を確認
 
 **Q: クラウド保存ダイアログが表示されない**
